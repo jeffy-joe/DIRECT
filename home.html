@@ -1,0 +1,188 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>DIRECT | NEURAL LINK</title>
+    <link href="https://fonts.googleapis.com/css2?family=Orbitron:wght@400;900&family=Share+Tech+Mono&display=swap" rel="stylesheet">
+    <style>
+        :root {
+            --neon: #00f3ff;
+            --neon-bg: rgba(0, 243, 255, 0.05);
+            --danger: #ff0044;
+            --glass: rgba(0, 10, 15, 0.7);
+            --border: rgba(0, 243, 255, 0.3);
+        }
+
+        body, html {
+            margin: 0; padding: 0; height: 100vh; width: 100%;
+            background: #000; font-family: 'Orbitron', sans-serif;
+            color: #fff; overflow: hidden;
+        }
+
+        #binary-canvas { position: absolute; inset: 0; z-index: 0; opacity: 0.1; }
+        .grid-overlay {
+            position: absolute; inset: 0;
+            background: linear-gradient(var(--neon-bg) 1px, transparent 1px) 0 0 / 40px 40px,
+                        linear-gradient(90deg, var(--neon-bg) 1px, transparent 1px) 0 0 / 40px 40px;
+            transform: perspective(1000px) rotateX(60deg) scale(2);
+            animation: move 12s linear infinite; z-index: 1;
+        }
+        @keyframes move { from { background-position: 0 0; } to { background-position: 0 40px; } }
+
+        .hud-scanline {
+            position: fixed; top: 0; left: 0; width: 100%; height: 2px;
+            background: rgba(0, 243, 255, 0.2); box-shadow: 0 0 15px var(--neon);
+            animation: scan 4s linear infinite; z-index: 100; pointer-events: none;
+        }
+        @keyframes scan { 0% { top: -10%; } 100% { top: 110%; } }
+
+        .wrapper {
+            position: relative; z-index: 10; height: 100%;
+            display: flex; flex-direction: column; padding: 20px; box-sizing: border-box;
+            background: radial-gradient(circle at center, transparent 30%, rgba(0,0,0,0.6) 100%);
+        }
+
+        .header-card {
+            border-bottom: 2px solid var(--neon); background: var(--glass);
+            padding: 20px; clip-path: polygon(5% 0, 95% 0, 100% 100%, 0% 100%);
+            margin-bottom: 20px; backdrop-filter: blur(10px); text-align: center;
+        }
+
+        .data-stream {
+            font-family: 'Share Tech Mono', monospace; font-size: 0.65rem;
+            color: var(--neon); text-transform: uppercase; margin-bottom: 8px;
+            letter-spacing: 2px; opacity: 0.8;
+        }
+
+        #uName { font-size: 1.8rem; font-weight: 900; letter-spacing: 6px; text-shadow: 0 0 15px var(--neon); }
+
+        .spatial-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; margin-bottom: 10px; }
+        .tactical-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-bottom: 20px; }
+
+        .stat-card {
+            background: var(--glass); border: 1px solid var(--border);
+            padding: 10px; position: relative; overflow: hidden;
+        }
+        .stat-card::after {
+            content: ""; position: absolute; top: 0; right: 0;
+            width: 10px; height: 10px; background: var(--neon); clip-path: polygon(100% 0, 0 0, 100% 100%);
+        }
+
+        .val { font-size: 1rem; color: #fff; font-family: 'Share Tech Mono'; }
+        .big-val { font-size: 1.5rem; font-weight: 900; color: var(--neon); }
+
+        .radar-container { flex-grow: 1; display: flex; justify-content: center; align-items: center; position: relative; }
+        .radar-ring {
+            width: 180px; height: 180px; border: 1px solid var(--border);
+            border-radius: 50%; position: relative; animation: pulse 2s ease-out infinite;
+        }
+        @keyframes pulse { 0% { box-shadow: 0 0 0 0 rgba(0,243,255,0.4); } 100% { box-shadow: 0 0 0 30px transparent; } }
+
+        #ptr {
+            width: 4px; height: 90px; background: linear-gradient(to top, var(--neon), transparent);
+            position: absolute; bottom: 50%; left: calc(50% - 2px);
+            transform-origin: bottom center; transition: 1s cubic-bezier(0.19, 1, 0.22, 1);
+        }
+
+        .toggle-wrap { display: flex; justify-content: space-between; align-items: center; padding: 15px; background: var(--glass); border: 1px solid var(--border); }
+        .protocol-active { border: 1px solid var(--danger); animation: danger-glow 1.5s infinite alternate; }
+        @keyframes danger-glow { from { box-shadow: 0 0 5px var(--danger); } to { box-shadow: 0 0 20px var(--danger); } }
+
+        input[type="checkbox"] {
+            appearance: none; width: 60px; height: 25px; background: #111;
+            border: 1px solid var(--border); cursor: pointer; position: relative;
+        }
+        input[type="checkbox"]:checked::after { background: var(--danger); transform: translateX(35px); }
+        input[type="checkbox"]::after { content: ""; position: absolute; left: 2px; top: 2px; height: 19px; width: 20px; background: var(--neon); transition: 0.3s; }
+    </style>
+</head>
+<body>
+    <canvas id="binary-canvas"></canvas>
+    <div class="grid-overlay"></div>
+    <div class="hud-scanline"></div>
+
+    <div class="wrapper">
+        <div class="header-card">
+            <div class="data-stream">NEURAL LINK: ACTIVE // TARGET IDENTIFIED</div>
+            <div id="uName">...</div>
+        </div>
+
+        <div class="spatial-grid">
+            <div class="stat-card"><div class="data-stream">LAT</div><div class="val" id="outX">0.0000</div></div>
+            <div class="stat-card"><div class="data-stream">LONG</div><div class="val" id="outY">0.0000</div></div>
+            <div class="stat-card"><div class="data-stream">ALT</div><div class="val" id="outZ">0.0m</div></div>
+        </div>
+
+        <div class="tactical-grid">
+            <div class="stat-card">
+                <div class="data-stream">Dist. to Reach</div>
+                <div class="val big-val"><span id="distVal">0.0</span> <small style="font-size:0.7rem">M</small></div>
+            </div>
+            <div class="stat-card">
+                <div class="data-stream">Steps to Reach</div>
+                <div class="val big-val" id="stepVal">0</div>
+            </div>
+        </div>
+
+        <div class="radar-container">
+            <div class="radar-ring"></div>
+            <div id="ptr"></div>
+        </div>
+
+        <div class="toggle-wrap" id="pBox">
+            <div>
+                <div class="data-stream" id="pLabel" style="margin:0">Distance Protocol</div>
+                <div style="font-size: 1.2rem; font-weight: 900;">20.00 M</div>
+            </div>
+            <input type="checkbox" id="pToggle" onchange="handleProtocol()">
+        </div>
+    </div>
+
+    <script>
+        document.getElementById('uName').innerText = localStorage.getItem("childName") || "UNKNOWN_UNIT";
+
+        function handleProtocol() {
+            const isOn = document.getElementById('pToggle').checked;
+            const box = document.getElementById('pBox');
+            isOn ? box.classList.add('protocol-active') : box.classList.remove('protocol-active');
+        }
+
+        // Real-time Tactical Updates
+        const needle = document.getElementById('ptr');
+        setInterval(() => {
+            // Radar Needle
+            needle.style.transform = `rotate(${Math.floor(Math.random() * 360)}deg)`;
+            
+            // GPS Data
+            document.getElementById('outX').innerText = (13.08 + Math.random()/100).toFixed(4);
+            document.getElementById('outY').innerText = (80.27 + Math.random()/100).toFixed(4);
+            document.getElementById('outZ').innerText = (Math.random() * 8).toFixed(1) + "m";
+
+            // Reach Data Calculation
+            const randomDist = (Math.random() * 45 + 5).toFixed(1);
+            document.getElementById('distVal').innerText = randomDist;
+            // Estimated steps (roughly 0.75 meters per step)
+            document.getElementById('stepVal').innerText = Math.floor(randomDist / 0.75);
+            
+        }, 2000);
+
+        // Binary Background
+        const canvas = document.getElementById('binary-canvas');
+        const ctx = canvas.getContext('2d');
+        canvas.width = window.innerWidth; canvas.height = window.innerHeight;
+        const columns = canvas.width / 14;
+        const drops = Array(Math.floor(columns)).fill(1);
+        function draw() {
+            ctx.fillStyle = "rgba(0, 0, 0, 0.05)"; ctx.fillRect(0, 0, canvas.width, canvas.height);
+            ctx.fillStyle = "#00f3ff"; ctx.font = "10px Orbitron";
+            drops.forEach((y, i) => {
+                ctx.fillText(Math.random() > 0.5 ? "0" : "1", i * 14, y * 14);
+                if (y * 14 > canvas.height && Math.random() > 0.975) drops[i] = 0;
+                drops[i]++;
+            });
+        }
+        setInterval(draw, 40);
+    </script>
+</body>
+</html>
